@@ -1,10 +1,4 @@
-# =========================================================================
-# Professional .gitignore for Spring Boot 3 & Java 17 Projects (BankCore)
-# =========================================================================
-
-# -------------------------------------------------------------------------
-# Maven & Build Output
-# -------------------------------------------------------------------------
+# Maven & build artifacts
 target/
 !.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
@@ -19,16 +13,12 @@ buildNumber.properties
 .mvn/timing.properties
 .mvn/wrapper/.maven-wrapper.jar
 
-# -------------------------------------------------------------------------
-# JVM Dumps & Crash Logs
-# -------------------------------------------------------------------------
+# JVM crash dumps
 *.hprof
 hs_err_pid*
 replay_pid*
 
-# -------------------------------------------------------------------------
-# Runtime Logs & Temporary Files
-# -------------------------------------------------------------------------
+# Logs & temp files
 *.log
 logs/
 *.tmp
@@ -36,17 +26,13 @@ logs/
 *.swp
 *~
 
-# -------------------------------------------------------------------------
-# Local Databases & In-Memory Storage
-# -------------------------------------------------------------------------
+# Local databases
 *.db
 *.h2.db
 bankcoredb.*
 *.sqlite
 
-# -------------------------------------------------------------------------
-# Environment & Sensitive Credentials
-# -------------------------------------------------------------------------
+# Environment & local secrets
 .env
 .env.local
 *.pem
@@ -54,9 +40,7 @@ bankcoredb.*
 application-local.properties
 application-local.yml
 
-# -------------------------------------------------------------------------
 # IntelliJ IDEA
-# -------------------------------------------------------------------------
 .idea/
 *.iws
 *.iml
@@ -64,9 +48,7 @@ application-local.yml
 out/
 .idea_modules/
 
-# -------------------------------------------------------------------------
-# Eclipse & Spring Tool Suite (STS)
-# -------------------------------------------------------------------------
+# Eclipse / STS
 .apt_generated
 .apt_generated_tests
 .classpath
@@ -77,40 +59,29 @@ out/
 .sts4-cache
 bin/
 
-# -------------------------------------------------------------------------
-# Visual Studio Code
-# -------------------------------------------------------------------------
+# VS Code
 .vscode/
 *.code-workspace
 
-# -------------------------------------------------------------------------
 # NetBeans
-# -------------------------------------------------------------------------
 /nbproject/private/
 /nbbuild/
 /dist/
 /nbproject/load-impl.xml
 /nbproject/build-impl.xml
 
-# -------------------------------------------------------------------------
-# Operating System Files
-# -------------------------------------------------------------------------
-# macOS
+# OS files
 .DS_Store
 .AppleDouble
 .LSOverride
 ._*
 .Spotlight-V100
 .Trashes
-
-# Windows
 Thumbs.db
 Thumbs.db:encryptable
 ehthumbs.db
 ehthumbs_vista.db
 [Dd]esktop.ini
 $RECYCLE.BIN/
-
-# Linux
 .directory
 .Trash-*

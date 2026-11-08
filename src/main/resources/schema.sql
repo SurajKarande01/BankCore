@@ -1,9 +1,5 @@
--- ==========================================================
--- BankCore Banking Transaction & Account Ledger System Schema
--- Compatible with MySQL 8.0+ and H2 Database Engine
--- ==========================================================
+-- BankCore database schema (MySQL 8.0+ / H2)
 
--- 1. Accounts Table
 CREATE TABLE IF NOT EXISTS accounts (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     account_number VARCHAR(32) NOT NULL UNIQUE,
@@ -17,7 +13,6 @@ CREATE TABLE IF NOT EXISTS accounts (
     updated_at DATETIME NOT NULL
 );
 
--- 2. Transactions Table
 CREATE TABLE IF NOT EXISTS transactions (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     transaction_reference VARCHAR(64) NOT NULL UNIQUE,
@@ -37,7 +32,6 @@ CREATE TABLE IF NOT EXISTS transactions (
     CONSTRAINT fk_txn_dest_account FOREIGN KEY (destination_account_id) REFERENCES accounts(id) ON DELETE SET NULL
 );
 
--- 3. Audit Logs Table
 CREATE TABLE IF NOT EXISTS audit_logs (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     entity_name VARCHAR(50) NOT NULL,
@@ -50,12 +44,7 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     created_at DATETIME NOT NULL
 );
 
--- ==========================================================
--- Performance & Financial Query Indexes
--- (Unique constraints on account_number, email, and transaction_reference
---  already create unique indexes automatically in MySQL and H2.)
--- ==========================================================
-
+-- Indexes (unique constraints on account_number, email, and transaction_reference create indexes automatically)
 CREATE INDEX idx_txn_source_date ON transactions(source_account_id, created_at);
 CREATE INDEX idx_txn_dest_date ON transactions(destination_account_id, created_at);
 CREATE INDEX idx_txn_created_at ON transactions(created_at);
