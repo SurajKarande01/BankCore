@@ -90,7 +90,7 @@ To prevent binary floating-point inaccuracies typical with `double` or `float` (
 ```text
 src/main/java/com/bankcore/
 ├── BankCoreApplication.java         # Spring Boot entry point
-├── config/                          # AppConfig (ModelMapper) & OpenApiConfig (Swagger)
+├── config/                          # AppConfig (Clock) & OpenApiConfig (Swagger)
 ├── controller/                      # REST endpoints (Accounts, Transactions, Statements, Audits)
 ├── dto/
 │   ├── request/                     # Validation payloads (CreateAccount, Transfer, Deposit, Withdraw)

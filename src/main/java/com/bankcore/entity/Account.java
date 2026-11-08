@@ -7,13 +7,14 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 
 @Entity
 @Table(
     name = "accounts",
     indexes = {
-        @Index(name = "idx_account_number", columnList = "accountNumber", unique = true),
+        @Index(name = "idx_account_number", columnList = "account_number", unique = true),
         @Index(name = "idx_account_email", columnList = "email")
     }
 )
@@ -40,8 +41,9 @@ public class Account {
     @Column(nullable = false, length = 20)
     private String phoneNumber;
 
+    @Builder.Default
     @Column(nullable = false, precision = 15, scale = 2)
-    private BigDecimal balance;
+    private BigDecimal balance = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -59,19 +61,25 @@ public class Account {
 
     @PrePersist
     protected void onCreate() {
-        this.createdAt = LocalDateTime.now();
-        this.updatedAt = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now();
+        if (this.createdAt == null) {
+            this.createdAt = now;
+        }
+        if (this.updatedAt == null) {
+            this.updatedAt = this.createdAt;
+        }
         if (this.status == null) {
             this.status = AccountStatus.ACTIVE;
         }
-        if (this.balance == null) {
-            this.balance = BigDecimal.ZERO;
-        }
+        this.balance = (this.balance == null ? BigDecimal.ZERO : this.balance).setScale(2, RoundingMode.HALF_UP);
     }
 
     @PreUpdate
     protected void onUpdate() {
         this.updatedAt = LocalDateTime.now();
+        if (this.balance != null) {
+            this.balance = this.balance.setScale(2, RoundingMode.HALF_UP);
+        }
     }
 
     // Deduct funds and verify sufficient balance
@@ -79,13 +87,18 @@ public class Account {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Debit amount must be strictly positive");
         }
-        if (this.balance.compareTo(amount) < 0) {
+        BigDecimal normalizedAmount = amount.setScale(2, RoundingMode.HALF_UP);
+        if (normalizedAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Debit amount must be at least 0.01");
+        }
+        BigDecimal currentBalance = (this.balance == null ? BigDecimal.ZERO : this.balance).setScale(2, RoundingMode.HALF_UP);
+        if (currentBalance.compareTo(normalizedAmount) < 0) {
             throw new InsufficientBalanceException(
                 String.format("Account %s has insufficient funds. Current balance: %s, requested debit: %s",
-                    this.accountNumber, this.balance, amount)
+                    this.accountNumber, currentBalance, normalizedAmount)
             );
         }
-        this.balance = this.balance.subtract(amount);
+        this.balance = currentBalance.subtract(normalizedAmount).setScale(2, RoundingMode.HALF_UP);
     }
 
     // Add funds to balance
@@ -93,6 +106,11 @@ public class Account {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Credit amount must be strictly positive");
         }
-        this.balance = this.balance.add(amount);
+        BigDecimal normalizedAmount = amount.setScale(2, RoundingMode.HALF_UP);
+        if (normalizedAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Credit amount must be at least 0.01");
+        }
+        BigDecimal currentBalance = (this.balance == null ? BigDecimal.ZERO : this.balance).setScale(2, RoundingMode.HALF_UP);
+        this.balance = currentBalance.add(normalizedAmount).setScale(2, RoundingMode.HALF_UP);
     }
 }

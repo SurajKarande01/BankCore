@@ -21,7 +21,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -33,6 +35,7 @@ public class AccountServiceImpl implements AccountService {
     private final AccountRepository accountRepository;
     private final TransactionRepository transactionRepository;
     private final AuditService auditService;
+    private final Clock clock;
     private final SecureRandom secureRandom = new SecureRandom();
 
     @Override
@@ -40,6 +43,9 @@ public class AccountServiceImpl implements AccountService {
     public AccountResponse createAccount(CreateAccountRequest request) {
         if (request == null) {
             throw new InvalidTransactionException("Account request cannot be null");
+        }
+        if (request.getAccountType() == null) {
+            throw new InvalidTransactionException("Account type is required");
         }
 
         String email = request.getEmail() != null ? request.getEmail().trim().toLowerCase() : "";
@@ -51,10 +57,19 @@ public class AccountServiceImpl implements AccountService {
             throw new InvalidTransactionException("An account already exists with email: " + email);
         }
 
+        BigDecimal initialBalance = (request.getInitialDeposit() != null ? request.getInitialDeposit() : BigDecimal.ZERO)
+                .setScale(2, RoundingMode.HALF_UP);
+        if (initialBalance.compareTo(BigDecimal.ZERO) < 0) {
+            throw new InvalidTransactionException("Initial deposit cannot be negative");
+        }
+
         String accountNumber = generateUniqueAccountNumber();
-        BigDecimal initialBalance = request.getInitialDeposit() != null ? request.getInitialDeposit() : BigDecimal.ZERO;
         String holderName = request.getAccountHolderName() != null ? request.getAccountHolderName().trim() : "";
         String phone = request.getPhoneNumber() != null ? request.getPhoneNumber().trim() : "";
+        String createdBy = (request.getCreatedBy() != null && !request.getCreatedBy().trim().isEmpty())
+                ? request.getCreatedBy().trim()
+                : "SYSTEM";
+        LocalDateTime timestamp = now();
 
         Account account = Account.builder()
                 .accountNumber(accountNumber)
@@ -64,8 +79,8 @@ public class AccountServiceImpl implements AccountService {
                 .accountType(request.getAccountType())
                 .status(AccountStatus.ACTIVE)
                 .balance(initialBalance)
-                .createdAt(LocalDateTime.now())
-                .updatedAt(LocalDateTime.now())
+                .createdAt(timestamp)
+                .updatedAt(timestamp)
                 .build();
 
         Account savedAccount = accountRepository.save(account);
@@ -73,6 +88,9 @@ public class AccountServiceImpl implements AccountService {
         // Record opening balance in transactions ledger if funded
         if (initialBalance.compareTo(BigDecimal.ZERO) > 0) {
             String initialTxnRef = "TXN-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase();
+            String openingAgent = (request.getCreatedBy() != null && !request.getCreatedBy().trim().isEmpty())
+                    ? request.getCreatedBy().trim()
+                    : "ACCOUNT_OPENING_AGENT";
             TransactionRecord initialTxn = TransactionRecord.builder()
                     .transactionReference(initialTxnRef)
                     .destinationAccountId(savedAccount.getId())
@@ -81,9 +99,9 @@ public class AccountServiceImpl implements AccountService {
                     .transactionType(TransactionType.DEPOSIT)
                     .status(TransactionStatus.SUCCESS)
                     .description("Initial opening balance deposit")
-                    .initiatedBy(request.getCreatedBy() != null ? request.getCreatedBy() : "ACCOUNT_OPENING_AGENT")
+                    .initiatedBy(openingAgent)
                     .destinationBalanceAfter(initialBalance)
-                    .createdAt(LocalDateTime.now())
+                    .createdAt(timestamp)
                     .build();
             transactionRepository.save(initialTxn);
         }
@@ -92,7 +110,7 @@ public class AccountServiceImpl implements AccountService {
                 "ACCOUNT",
                 savedAccount.getId(),
                 "CREATE_ACCOUNT",
-                request.getCreatedBy() != null ? request.getCreatedBy() : "SYSTEM",
+                createdBy,
                 String.format("Opened account %s for %s with initial deposit %s",
                         accountNumber, savedAccount.getAccountHolderName(), initialBalance),
                 "SUCCESS",
@@ -132,17 +150,25 @@ public class AccountServiceImpl implements AccountService {
         return accountRepository.findAll(pageable).map(AccountResponse::fromEntity);
     }
 
-    // Generate unique account number with bounded attempts to guarantee termination
+    // Generate a 10-digit unique account number with bounded retries
     private String generateUniqueAccountNumber() {
         int maxAttempts = 15;
         for (int attempt = 0; attempt < maxAttempts; attempt++) {
-            long number = 1000000000L + (Math.abs(secureRandom.nextLong()) % 9000000000L);
+            long number = secureRandom.nextLong(1_000_000_000L, 10_000_000_000L);
             String candidate = "AC" + number;
             if (!accountRepository.existsByAccountNumber(candidate)) {
                 return candidate;
             }
         }
-        return "AC" + (System.currentTimeMillis() % 10000000000L);
+        // Deterministic-format 12-char alphanumeric fallback verified for uniqueness
+        String uuidFallback = "AC" + UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase();
+        if (!accountRepository.existsByAccountNumber(uuidFallback)) {
+            return uuidFallback;
+        }
+        throw new IllegalStateException("Unable to generate a unique account number after maximum attempts");
+    }
+
+    private LocalDateTime now() {
+        return clock != null ? LocalDateTime.now(clock) : LocalDateTime.now();
     }
 }
-

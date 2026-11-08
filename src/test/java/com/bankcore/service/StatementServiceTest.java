@@ -6,6 +6,7 @@ import com.bankcore.entity.TransactionRecord;
 import com.bankcore.entity.enums.AccountStatus;
 import com.bankcore.entity.enums.AccountType;
 import com.bankcore.entity.enums.TransactionType;
+import com.bankcore.exception.InvalidTransactionException;
 import com.bankcore.repository.AccountRepository;
 import com.bankcore.repository.TransactionRepository;
 import com.bankcore.service.impl.StatementServiceImpl;
@@ -13,11 +14,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -36,13 +38,13 @@ class StatementServiceTest {
     @Mock
     private TransactionRepository transactionRepository;
 
-    @InjectMocks
     private StatementServiceImpl statementService;
 
     private Account mockAccount;
 
     @BeforeEach
     void setUp() {
+        statementService = new StatementServiceImpl(accountRepository, transactionRepository, Clock.systemDefaultZone());
         mockAccount = Account.builder()
                 .id(1L)
                 .accountNumber("AC1000000001")
@@ -116,9 +118,59 @@ class StatementServiceTest {
 
         assertNotNull(statement);
         assertEquals(new BigDecimal("1200.00"), statement.getOpeningBalance());
-        assertEquals(BigDecimal.ZERO, statement.getTotalCredits());
-        assertEquals(BigDecimal.ZERO, statement.getTotalDebits());
+        assertEquals(new BigDecimal("0.00"), statement.getTotalCredits());
+        assertEquals(new BigDecimal("0.00"), statement.getTotalDebits());
         assertEquals(new BigDecimal("1200.00"), statement.getClosingBalance());
         assertEquals(0, statement.getTransactionCount());
+    }
+
+    @Test
+    @DisplayName("Should carry forward balance from prior month when requested month has no transactions")
+    void shouldCarryForwardPriorBalanceOnEmptyMonth() {
+        // Current balance is 2500.00 due to a December deposit, but September's last balance was 1000.00
+        mockAccount.setBalance(new BigDecimal("2500.00"));
+        TransactionRecord priorTxn = TransactionRecord.builder()
+                .id(50L)
+                .destinationAccountId(1L)
+                .amount(new BigDecimal("1000.00"))
+                .destinationBalanceAfter(new BigDecimal("1000.00"))
+                .createdAt(LocalDateTime.of(2026, 9, 20, 12, 0))
+                .build();
+
+        when(accountRepository.findByAccountNumber("AC1000000001")).thenReturn(Optional.of(mockAccount));
+        when(transactionRepository.findStatementTransactions(eq(1L), any(), any())).thenReturn(List.of());
+        when(transactionRepository.findLatestTransactionBefore(eq(1L), any(), any(Pageable.class)))
+                .thenReturn(List.of(priorTxn));
+
+        MonthlyStatementResponse statement = statementService.generateMonthlyStatement("AC1000000001", 2026, 10);
+
+        assertEquals(new BigDecimal("1000.00"), statement.getOpeningBalance());
+        assertEquals(new BigDecimal("1000.00"), statement.getClosingBalance());
+    }
+
+    @Test
+    @DisplayName("Should return 0.00 for a month prior to account creation")
+    void shouldReturnZeroForMonthBeforeAccountCreation() {
+        mockAccount.setBalance(new BigDecimal("2500.00"));
+        mockAccount.setCreatedAt(LocalDateTime.of(2026, 10, 1, 9, 0));
+
+        when(accountRepository.findByAccountNumber("AC1000000001")).thenReturn(Optional.of(mockAccount));
+        when(transactionRepository.findStatementTransactions(eq(1L), any(), any())).thenReturn(List.of());
+        when(transactionRepository.findLatestTransactionBefore(eq(1L), any(), any(Pageable.class))).thenReturn(List.of());
+        when(transactionRepository.findEarliestTransactionFrom(eq(1L), any(), any(Pageable.class))).thenReturn(List.of());
+
+        MonthlyStatementResponse statement = statementService.generateMonthlyStatement("AC1000000001", 2026, 9);
+
+        assertEquals(new BigDecimal("0.00"), statement.getOpeningBalance());
+        assertEquals(new BigDecimal("0.00"), statement.getClosingBalance());
+    }
+
+    @Test
+    @DisplayName("Should reject invalid month or year parameters")
+    void shouldRejectInvalidMonthOrYear() {
+        assertThrows(InvalidTransactionException.class, () ->
+                statementService.generateMonthlyStatement("AC1000000001", 2026, 13));
+        assertThrows(InvalidTransactionException.class, () ->
+                statementService.generateMonthlyStatement("AC1000000001", 1999, 5));
     }
 }

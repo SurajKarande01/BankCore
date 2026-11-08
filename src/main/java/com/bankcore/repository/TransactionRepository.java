@@ -1,6 +1,7 @@
 package com.bankcore.repository;
 
 import com.bankcore.entity.TransactionRecord;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,17 +16,36 @@ public interface TransactionRepository extends JpaRepository<TransactionRecord, 
 
     Optional<TransactionRecord> findByTransactionReference(String transactionReference);
 
-    // Ordered chronologically for statement reconciliation
+    // Half-open [startDate, endDate) range with deterministic (createdAt, id) tie-breaking
     @Query("SELECT t FROM TransactionRecord t WHERE (t.sourceAccountId = :accountId OR t.destinationAccountId = :accountId) " +
-           "AND t.createdAt >= :startDate AND t.createdAt <= :endDate ORDER BY t.createdAt ASC")
+           "AND t.status = com.bankcore.entity.enums.TransactionStatus.SUCCESS " +
+           "AND t.createdAt >= :startDate AND t.createdAt < :endDate ORDER BY t.createdAt ASC, t.id ASC")
     List<TransactionRecord> findStatementTransactions(
             @Param("accountId") Long accountId,
             @Param("startDate") LocalDateTime startDate,
             @Param("endDate") LocalDateTime endDate
     );
 
-    // Latest transactions first
+    @Query("SELECT t FROM TransactionRecord t WHERE (t.sourceAccountId = :accountId OR t.destinationAccountId = :accountId) " +
+           "AND t.status = com.bankcore.entity.enums.TransactionStatus.SUCCESS " +
+           "AND t.createdAt < :beforeDate ORDER BY t.createdAt DESC, t.id DESC")
+    List<TransactionRecord> findLatestTransactionBefore(
+            @Param("accountId") Long accountId,
+            @Param("beforeDate") LocalDateTime beforeDate,
+            Pageable pageable
+    );
+
+    @Query("SELECT t FROM TransactionRecord t WHERE (t.sourceAccountId = :accountId OR t.destinationAccountId = :accountId) " +
+           "AND t.status = com.bankcore.entity.enums.TransactionStatus.SUCCESS " +
+           "AND t.createdAt >= :fromDate ORDER BY t.createdAt ASC, t.id ASC")
+    List<TransactionRecord> findEarliestTransactionFrom(
+            @Param("accountId") Long accountId,
+            @Param("fromDate") LocalDateTime fromDate,
+            Pageable pageable
+    );
+
+    // Latest transactions first with deterministic tie-breaker
     @Query("SELECT t FROM TransactionRecord t WHERE t.sourceAccountId = :accountId OR t.destinationAccountId = :accountId " +
-           "ORDER BY t.createdAt DESC")
+           "ORDER BY t.createdAt DESC, t.id DESC")
     List<TransactionRecord> findRecentTransactions(@Param("accountId") Long accountId);
 }

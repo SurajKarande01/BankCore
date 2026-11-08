@@ -11,8 +11,10 @@ import com.bankcore.entity.enums.AccountType;
 import com.bankcore.entity.enums.TransactionStatus;
 import com.bankcore.entity.enums.TransactionType;
 import com.bankcore.exception.AccountInactiveException;
+import com.bankcore.exception.AccountNotFoundException;
 import com.bankcore.exception.InsufficientBalanceException;
 import com.bankcore.exception.InvalidTransactionException;
+import com.bankcore.exception.TransactionNotFoundException;
 import com.bankcore.repository.AccountRepository;
 import com.bankcore.repository.TransactionRepository;
 import com.bankcore.service.impl.TransactionServiceImpl;
@@ -20,12 +22,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -44,7 +47,6 @@ class TransactionServiceTest {
     @Mock
     private AuditService auditService;
 
-    @InjectMocks
     private TransactionServiceImpl transactionService;
 
     private Account senderAccount;
@@ -52,6 +54,7 @@ class TransactionServiceTest {
 
     @BeforeEach
     void setUp() {
+        transactionService = new TransactionServiceImpl(accountRepository, transactionRepository, auditService, Clock.systemDefaultZone());
         senderAccount = Account.builder()
                 .id(1L)
                 .accountNumber("AC1000000001")
@@ -225,5 +228,46 @@ class TransactionServiceTest {
         assertNotNull(response);
         assertEquals(new BigDecimal("800.00"), senderAccount.getBalance());
         assertEquals(TransactionType.WITHDRAWAL, response.getTransactionType());
+    }
+
+    @Test
+    @DisplayName("Should throw TransactionNotFoundException when transaction reference does not exist")
+    void shouldThrowWhenTransactionReferenceNotFound() {
+        when(transactionRepository.findByTransactionReference("TXN-MISSING")).thenReturn(Optional.empty());
+
+        assertThrows(TransactionNotFoundException.class, () ->
+                transactionService.getTransactionByReference("TXN-MISSING"));
+    }
+
+    @Test
+    @DisplayName("Should fetch recent transactions for an existing account")
+    void shouldGetRecentTransactions() {
+        TransactionRecord record = TransactionRecord.builder()
+                .transactionReference("TXN-123")
+                .sourceAccountId(1L)
+                .sourceAccountNumber("AC1000000001")
+                .amount(new BigDecimal("100.00"))
+                .transactionType(TransactionType.WITHDRAWAL)
+                .status(TransactionStatus.SUCCESS)
+                .initiatedBy("atm_01")
+                .createdAt(LocalDateTime.now())
+                .build();
+
+        when(accountRepository.findByAccountNumber("AC1000000001")).thenReturn(Optional.of(senderAccount));
+        when(transactionRepository.findRecentTransactions(1L)).thenReturn(List.of(record));
+
+        List<TransactionResponse> results = transactionService.getRecentTransactions("AC1000000001");
+
+        assertEquals(1, results.size());
+        assertEquals("TXN-123", results.get(0).getTransactionReference());
+    }
+
+    @Test
+    @DisplayName("Should throw AccountNotFoundException when querying recent transactions for unknown account")
+    void shouldThrowWhenAccountMissingForRecentTransactions() {
+        when(accountRepository.findByAccountNumber("AC0000000000")).thenReturn(Optional.empty());
+
+        assertThrows(AccountNotFoundException.class, () ->
+                transactionService.getRecentTransactions("AC0000000000"));
     }
 }

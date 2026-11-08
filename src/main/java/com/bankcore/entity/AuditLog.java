@@ -9,9 +9,9 @@ import java.time.LocalDateTime;
 @Table(
     name = "audit_logs",
     indexes = {
-        @Index(name = "idx_audit_entity", columnList = "entityName, entityId"),
-        @Index(name = "idx_audit_triggered_by", columnList = "triggeredBy"),
-        @Index(name = "idx_audit_created_at", columnList = "createdAt")
+        @Index(name = "idx_audit_entity", columnList = "entity_name, entity_id"),
+        @Index(name = "idx_audit_triggered_by", columnList = "triggered_by"),
+        @Index(name = "idx_audit_created_at", columnList = "created_at")
     }
 )
 @Getter

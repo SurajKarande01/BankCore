@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -19,6 +20,7 @@ import java.util.List;
 public class AuditServiceImpl implements AuditService {
 
     private final AuditLogRepository auditLogRepository;
+    private final Clock clock;
 
     @Override
     @Transactional(propagation = Propagation.REQUIRED)
@@ -37,7 +39,7 @@ public class AuditServiceImpl implements AuditService {
                 .details(details)
                 .status(logStatus)
                 .ipAddress(ip)
-                .createdAt(LocalDateTime.now())
+                .createdAt(now())
                 .build();
 
         auditLogRepository.save(auditLog);
@@ -71,6 +73,10 @@ public class AuditServiceImpl implements AuditService {
                 .stream()
                 .map(AuditLogResponse::fromEntity)
                 .toList();
+    }
+
+    private LocalDateTime now() {
+        return clock != null ? LocalDateTime.now(clock) : LocalDateTime.now();
     }
 }
 

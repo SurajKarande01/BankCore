@@ -14,11 +14,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -37,7 +37,6 @@ class AccountServiceTest {
     @Mock
     private AuditService auditService;
 
-    @InjectMocks
     private AccountServiceImpl accountService;
 
     private CreateAccountRequest validRequest;
@@ -45,6 +44,7 @@ class AccountServiceTest {
 
     @BeforeEach
     void setUp() {
+        accountService = new AccountServiceImpl(accountRepository, transactionRepository, auditService, Clock.systemDefaultZone());
         validRequest = CreateAccountRequest.builder()
                 .accountHolderName("Suraj Karande")
                 .email("suraj@bankcore.com")

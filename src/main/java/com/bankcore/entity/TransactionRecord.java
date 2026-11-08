@@ -12,10 +12,10 @@ import java.time.LocalDateTime;
 @Table(
     name = "transactions",
     indexes = {
-        @Index(name = "idx_txn_reference", columnList = "transactionReference", unique = true),
-        @Index(name = "idx_txn_source_account", columnList = "sourceAccountId, createdAt"),
-        @Index(name = "idx_txn_dest_account", columnList = "destinationAccountId, createdAt"),
-        @Index(name = "idx_txn_created_at", columnList = "createdAt")
+        @Index(name = "idx_txn_reference", columnList = "transaction_reference", unique = true),
+        @Index(name = "idx_txn_source_account", columnList = "source_account_id, created_at"),
+        @Index(name = "idx_txn_dest_account", columnList = "destination_account_id, created_at"),
+        @Index(name = "idx_txn_created_at", columnList = "created_at")
     }
 )
 @Getter

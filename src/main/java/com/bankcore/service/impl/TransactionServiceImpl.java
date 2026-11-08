@@ -12,6 +12,7 @@ import com.bankcore.entity.enums.TransactionType;
 import com.bankcore.exception.AccountInactiveException;
 import com.bankcore.exception.AccountNotFoundException;
 import com.bankcore.exception.InvalidTransactionException;
+import com.bankcore.exception.TransactionNotFoundException;
 import com.bankcore.repository.AccountRepository;
 import com.bankcore.repository.TransactionRepository;
 import com.bankcore.service.AuditService;
@@ -23,6 +24,8 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -35,6 +38,7 @@ public class TransactionServiceImpl implements TransactionService {
     private final AccountRepository accountRepository;
     private final TransactionRepository transactionRepository;
     private final AuditService auditService;
+    private final Clock clock;
 
     @Override
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
@@ -42,22 +46,20 @@ public class TransactionServiceImpl implements TransactionService {
         if (request == null) {
             throw new InvalidTransactionException("Transfer request cannot be null");
         }
-
         if (request.getSourceAccountNumber() == null || request.getDestinationAccountNumber() == null) {
             throw new InvalidTransactionException("Source and destination account numbers are required");
         }
 
         String sourceAccNum = request.getSourceAccountNumber().trim();
         String destAccNum = request.getDestinationAccountNumber().trim();
-        BigDecimal amount = request.getAmount();
-
+        if (sourceAccNum.isEmpty() || destAccNum.isEmpty()) {
+            throw new InvalidTransactionException("Source and destination account numbers are required");
+        }
         if (sourceAccNum.equalsIgnoreCase(destAccNum)) {
             throw new InvalidTransactionException("Source and destination accounts cannot be identical");
         }
 
-        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new InvalidTransactionException("Transfer amount must be strictly greater than zero");
-        }
+        BigDecimal amount = normalizePositiveAmount(request.getAmount(), "Transfer amount");
 
         Long sourceId = accountRepository.findIdByAccountNumber(sourceAccNum)
                 .orElseThrow(() -> AccountNotFoundException.forAccountNumber(sourceAccNum));
@@ -89,7 +91,10 @@ public class TransactionServiceImpl implements TransactionService {
         accountRepository.save(sourceAccount);
         accountRepository.save(destAccount);
 
-        String txnRef = "TXN-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase();
+        String txnRef = generateTransactionReference();
+        String initiatedBy = resolveText(request.getInitiatedBy(), "SYSTEM");
+        String description = resolveText(request.getDescription(), "Fund Transfer");
+
         TransactionRecord txnRecord = TransactionRecord.builder()
                 .transactionReference(txnRef)
                 .sourceAccountId(sourceAccount.getId())
@@ -99,11 +104,11 @@ public class TransactionServiceImpl implements TransactionService {
                 .amount(amount)
                 .transactionType(TransactionType.TRANSFER)
                 .status(TransactionStatus.SUCCESS)
-                .description(request.getDescription() != null ? request.getDescription() : "Fund Transfer")
-                .initiatedBy(request.getInitiatedBy() != null ? request.getInitiatedBy() : "SYSTEM")
+                .description(description)
+                .initiatedBy(initiatedBy)
                 .sourceBalanceAfter(sourceAccount.getBalance())
                 .destinationBalanceAfter(destAccount.getBalance())
-                .createdAt(LocalDateTime.now())
+                .createdAt(now())
                 .build();
 
         TransactionRecord savedTxn = transactionRepository.save(txnRecord);
@@ -112,7 +117,7 @@ public class TransactionServiceImpl implements TransactionService {
                 "TRANSACTION",
                 savedTxn.getId(),
                 "FUND_TRANSFER",
-                request.getInitiatedBy(),
+                initiatedBy,
                 String.format("Transferred %s from %s to %s. TxnRef: %s", amount, sourceAccNum, destAccNum, txnRef),
                 "SUCCESS",
                 "127.0.0.1"
@@ -125,16 +130,12 @@ public class TransactionServiceImpl implements TransactionService {
     @Override
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public TransactionResponse deposit(DepositRequest request) {
-        if (request == null || request.getAccountNumber() == null) {
+        if (request == null || request.getAccountNumber() == null || request.getAccountNumber().trim().isEmpty()) {
             throw new InvalidTransactionException("Account number is required for deposit");
         }
 
         String accNum = request.getAccountNumber().trim();
-        BigDecimal amount = request.getAmount();
-
-        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new InvalidTransactionException("Deposit amount must be strictly greater than zero");
-        }
+        BigDecimal amount = normalizePositiveAmount(request.getAmount(), "Deposit amount");
 
         Account account = accountRepository.findByAccountNumberForUpdate(accNum)
                 .orElseThrow(() -> AccountNotFoundException.forAccountNumber(accNum));
@@ -146,7 +147,10 @@ public class TransactionServiceImpl implements TransactionService {
         account.credit(amount);
         accountRepository.save(account);
 
-        String txnRef = "TXN-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase();
+        String txnRef = generateTransactionReference();
+        String initiatedBy = resolveText(request.getInitiatedBy(), "TELLER");
+        String description = resolveText(request.getDescription(), "Cash Deposit");
+
         TransactionRecord txnRecord = TransactionRecord.builder()
                 .transactionReference(txnRef)
                 .destinationAccountId(account.getId())
@@ -154,10 +158,10 @@ public class TransactionServiceImpl implements TransactionService {
                 .amount(amount)
                 .transactionType(TransactionType.DEPOSIT)
                 .status(TransactionStatus.SUCCESS)
-                .description(request.getDescription() != null ? request.getDescription() : "Cash Deposit")
-                .initiatedBy(request.getInitiatedBy() != null ? request.getInitiatedBy() : "TELLER")
+                .description(description)
+                .initiatedBy(initiatedBy)
                 .destinationBalanceAfter(account.getBalance())
-                .createdAt(LocalDateTime.now())
+                .createdAt(now())
                 .build();
 
         TransactionRecord savedTxn = transactionRepository.save(txnRecord);
@@ -166,7 +170,7 @@ public class TransactionServiceImpl implements TransactionService {
                 "TRANSACTION",
                 savedTxn.getId(),
                 "DEPOSIT",
-                request.getInitiatedBy(),
+                initiatedBy,
                 String.format("Deposited %s into %s. New Balance: %s", amount, accNum, account.getBalance()),
                 "SUCCESS",
                 "127.0.0.1"
@@ -178,16 +182,12 @@ public class TransactionServiceImpl implements TransactionService {
     @Override
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public TransactionResponse withdraw(WithdrawRequest request) {
-        if (request == null || request.getAccountNumber() == null) {
+        if (request == null || request.getAccountNumber() == null || request.getAccountNumber().trim().isEmpty()) {
             throw new InvalidTransactionException("Account number is required for withdrawal");
         }
 
         String accNum = request.getAccountNumber().trim();
-        BigDecimal amount = request.getAmount();
-
-        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new InvalidTransactionException("Withdrawal amount must be strictly greater than zero");
-        }
+        BigDecimal amount = normalizePositiveAmount(request.getAmount(), "Withdrawal amount");
 
         Account account = accountRepository.findByAccountNumberForUpdate(accNum)
                 .orElseThrow(() -> AccountNotFoundException.forAccountNumber(accNum));
@@ -199,7 +199,10 @@ public class TransactionServiceImpl implements TransactionService {
         account.debit(amount);
         accountRepository.save(account);
 
-        String txnRef = "TXN-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase();
+        String txnRef = generateTransactionReference();
+        String initiatedBy = resolveText(request.getInitiatedBy(), "ATM");
+        String description = resolveText(request.getDescription(), "Cash Withdrawal");
+
         TransactionRecord txnRecord = TransactionRecord.builder()
                 .transactionReference(txnRef)
                 .sourceAccountId(account.getId())
@@ -207,10 +210,10 @@ public class TransactionServiceImpl implements TransactionService {
                 .amount(amount)
                 .transactionType(TransactionType.WITHDRAWAL)
                 .status(TransactionStatus.SUCCESS)
-                .description(request.getDescription() != null ? request.getDescription() : "Cash Withdrawal")
-                .initiatedBy(request.getInitiatedBy() != null ? request.getInitiatedBy() : "ATM")
+                .description(description)
+                .initiatedBy(initiatedBy)
                 .sourceBalanceAfter(account.getBalance())
-                .createdAt(LocalDateTime.now())
+                .createdAt(now())
                 .build();
 
         TransactionRecord savedTxn = transactionRepository.save(txnRecord);
@@ -219,7 +222,7 @@ public class TransactionServiceImpl implements TransactionService {
                 "TRANSACTION",
                 savedTxn.getId(),
                 "WITHDRAWAL",
-                request.getInitiatedBy(),
+                initiatedBy,
                 String.format("Withdrew %s from %s. New Balance: %s", amount, accNum, account.getBalance()),
                 "SUCCESS",
                 "127.0.0.1"
@@ -236,7 +239,7 @@ public class TransactionServiceImpl implements TransactionService {
         }
         String cleanRef = transactionReference.trim();
         TransactionRecord txn = transactionRepository.findByTransactionReference(cleanRef)
-                .orElseThrow(() -> new InvalidTransactionException("Transaction not found for reference: " + cleanRef));
+                .orElseThrow(() -> TransactionNotFoundException.forReference(cleanRef));
         return TransactionResponse.fromEntity(txn);
     }
 
@@ -255,5 +258,27 @@ public class TransactionServiceImpl implements TransactionService {
                 .map(TransactionResponse::fromEntity)
                 .toList();
     }
-}
 
+    private BigDecimal normalizePositiveAmount(BigDecimal rawAmount, String label) {
+        if (rawAmount == null || rawAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new InvalidTransactionException(label + " must be strictly greater than zero");
+        }
+        BigDecimal scaled = rawAmount.setScale(2, RoundingMode.HALF_UP);
+        if (scaled.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new InvalidTransactionException(label + " must be at least 0.01");
+        }
+        return scaled;
+    }
+
+    private String generateTransactionReference() {
+        return "TXN-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase();
+    }
+
+    private String resolveText(String value, String fallback) {
+        return (value != null && !value.trim().isEmpty()) ? value.trim() : fallback;
+    }
+
+    private LocalDateTime now() {
+        return clock != null ? LocalDateTime.now(clock) : LocalDateTime.now();
+    }
+}
