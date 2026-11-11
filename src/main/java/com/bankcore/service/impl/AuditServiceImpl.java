@@ -4,8 +4,10 @@ import com.bankcore.dto.response.AuditLogResponse;
 import com.bankcore.entity.AuditLog;
 import com.bankcore.repository.AuditLogRepository;
 import com.bankcore.service.AuditService;
+import com.bankcore.util.PrivacyUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,17 +21,23 @@ import java.util.List;
 @Slf4j
 public class AuditServiceImpl implements AuditService {
 
+    private static final int MAX_AUDIT_RESULTS = 100;
+
     private final AuditLogRepository auditLogRepository;
     private final Clock clock;
 
     @Override
     @Transactional(propagation = Propagation.REQUIRED)
     public void log(String entityName, Long entityId, String action, String triggeredBy, String details, String status, String ipAddress) {
-        String safeEntity = entityName != null ? entityName : "UNKNOWN";
-        String safeAction = action != null ? action : "UNKNOWN";
-        String actor = (triggeredBy != null && !triggeredBy.trim().isEmpty()) ? triggeredBy.trim() : "SYSTEM";
-        String logStatus = status != null ? status : "SUCCESS";
-        String ip = (ipAddress != null && !ipAddress.trim().isEmpty()) ? ipAddress.trim() : "127.0.0.1";
+        String safeEntity = entityName != null ? PrivacyUtils.sanitizeForLog(entityName) : "UNKNOWN";
+        String safeAction = action != null ? PrivacyUtils.sanitizeForLog(action) : "UNKNOWN";
+        String actor = (triggeredBy != null && !triggeredBy.trim().isEmpty())
+                ? PrivacyUtils.sanitizeForLog(triggeredBy.trim())
+                : "SYSTEM";
+        String logStatus = status != null ? PrivacyUtils.sanitizeForLog(status) : "SUCCESS";
+        String ip = (ipAddress != null && !ipAddress.trim().isEmpty())
+                ? PrivacyUtils.sanitizeForLog(ipAddress.trim())
+                : "127.0.0.1";
 
         AuditLog auditLog = AuditLog.builder()
                 .entityName(safeEntity)
@@ -50,7 +58,8 @@ public class AuditServiceImpl implements AuditService {
     @Override
     @Transactional(readOnly = true)
     public List<AuditLogResponse> getLogsForEntity(String entityName, Long entityId) {
-        return auditLogRepository.findByEntityNameAndEntityIdOrderByCreatedAtDesc(entityName, entityId)
+        return auditLogRepository.findByEntityNameAndEntityIdOrderByCreatedAtDesc(
+                        entityName, entityId, PageRequest.of(0, MAX_AUDIT_RESULTS))
                 .stream()
                 .map(AuditLogResponse::fromEntity)
                 .toList();
@@ -60,7 +69,8 @@ public class AuditServiceImpl implements AuditService {
     @Transactional(readOnly = true)
     public List<AuditLogResponse> getLogsByActor(String actor) {
         String cleanActor = actor != null ? actor.trim() : "";
-        return auditLogRepository.findByTriggeredByOrderByCreatedAtDesc(cleanActor)
+        return auditLogRepository.findByTriggeredByOrderByCreatedAtDesc(
+                        cleanActor, PageRequest.of(0, MAX_AUDIT_RESULTS))
                 .stream()
                 .map(AuditLogResponse::fromEntity)
                 .toList();
@@ -69,7 +79,7 @@ public class AuditServiceImpl implements AuditService {
     @Override
     @Transactional(readOnly = true)
     public List<AuditLogResponse> getAllLogs() {
-        return auditLogRepository.findAllByOrderByCreatedAtDesc()
+        return auditLogRepository.findAllByOrderByCreatedAtDesc(PageRequest.of(0, MAX_AUDIT_RESULTS))
                 .stream()
                 .map(AuditLogResponse::fromEntity)
                 .toList();
@@ -79,4 +89,3 @@ public class AuditServiceImpl implements AuditService {
         return clock != null ? LocalDateTime.now(clock) : LocalDateTime.now();
     }
 }
-

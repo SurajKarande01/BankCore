@@ -17,8 +17,10 @@ import com.bankcore.repository.AccountRepository;
 import com.bankcore.repository.TransactionRepository;
 import com.bankcore.service.AuditService;
 import com.bankcore.service.TransactionService;
+import com.bankcore.util.PrivacyUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -118,12 +120,16 @@ public class TransactionServiceImpl implements TransactionService {
                 savedTxn.getId(),
                 "FUND_TRANSFER",
                 initiatedBy,
-                String.format("Transferred %s from %s to %s. TxnRef: %s", amount, sourceAccNum, destAccNum, txnRef),
+                String.format("Transferred %s from %s to %s. TxnRef: %s",
+                        amount, PrivacyUtils.maskAccountNumber(sourceAccNum), PrivacyUtils.maskAccountNumber(destAccNum), txnRef),
                 "SUCCESS",
                 "127.0.0.1"
         );
 
-        log.info("Successfully transferred {} from {} to {} [Ref: {}]", amount, sourceAccNum, destAccNum, txnRef);
+        log.info("Successfully transferred funds from {} to {} [Ref: {}]",
+                PrivacyUtils.maskAccountNumber(sourceAccNum),
+                PrivacyUtils.maskAccountNumber(destAccNum),
+                txnRef);
         return TransactionResponse.fromEntity(savedTxn);
     }
 
@@ -171,7 +177,8 @@ public class TransactionServiceImpl implements TransactionService {
                 savedTxn.getId(),
                 "DEPOSIT",
                 initiatedBy,
-                String.format("Deposited %s into %s. New Balance: %s", amount, accNum, account.getBalance()),
+                String.format("Deposited %s into %s. TxnRef: %s",
+                        amount, PrivacyUtils.maskAccountNumber(accNum), txnRef),
                 "SUCCESS",
                 "127.0.0.1"
         );
@@ -223,7 +230,8 @@ public class TransactionServiceImpl implements TransactionService {
                 savedTxn.getId(),
                 "WITHDRAWAL",
                 initiatedBy,
-                String.format("Withdrew %s from %s. New Balance: %s", amount, accNum, account.getBalance()),
+                String.format("Withdrew %s from %s. TxnRef: %s",
+                        amount, PrivacyUtils.maskAccountNumber(accNum), txnRef),
                 "SUCCESS",
                 "127.0.0.1"
         );
@@ -253,7 +261,7 @@ public class TransactionServiceImpl implements TransactionService {
         Account account = accountRepository.findByAccountNumber(cleanAccNum)
                 .orElseThrow(() -> AccountNotFoundException.forAccountNumber(cleanAccNum));
 
-        return transactionRepository.findRecentTransactions(account.getId())
+        return transactionRepository.findRecentTransactions(account.getId(), PageRequest.of(0, 100))
                 .stream()
                 .map(TransactionResponse::fromEntity)
                 .toList();

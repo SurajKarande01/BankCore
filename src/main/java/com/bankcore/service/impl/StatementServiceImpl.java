@@ -9,6 +9,7 @@ import com.bankcore.exception.InvalidTransactionException;
 import com.bankcore.repository.AccountRepository;
 import com.bankcore.repository.TransactionRepository;
 import com.bankcore.service.StatementService;
+import com.bankcore.util.PrivacyUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -56,8 +57,7 @@ public class StatementServiceImpl implements StatementService {
         LocalDateTime startOfNextMonth = yearMonth.plusMonths(1).atDay(1).atStartOfDay();
 
         List<TransactionRecord> periodTxns = transactionRepository.findStatementTransactions(
-                account.getId(), startOfMonth, startOfNextMonth
-        );
+                account.getId(), startOfMonth, startOfNextMonth);
 
         BigDecimal openingBalance = resolveOpeningBalance(account, periodTxns, startOfMonth, startOfNextMonth);
         BigDecimal totalCredits = ZERO_SCALED;
@@ -82,14 +82,16 @@ public class StatementServiceImpl implements StatementService {
                     .description(txn.getDescription())
                     .type(type)
                     .amount(amount)
-                    .runningBalance(runningBalance != null ? runningBalance.setScale(2, RoundingMode.HALF_UP) : ZERO_SCALED)
+                    .runningBalance(
+                            runningBalance != null ? runningBalance.setScale(2, RoundingMode.HALF_UP) : ZERO_SCALED)
                     .build());
         }
 
-        BigDecimal closingBalance = openingBalance.add(totalCredits).subtract(totalDebits).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal closingBalance = openingBalance.add(totalCredits).subtract(totalDebits).setScale(2,
+                RoundingMode.HALF_UP);
 
-        log.info("Generated statement for account {} (Month: {}/{}) - Opening: {}, Debits: {}, Credits: {}, Closing: {}",
-                cleanAccNum, month, year, openingBalance, totalDebits, totalCredits, closingBalance);
+        log.info("Generated statement for account {} (Month: {}/{}, Txns: {})",
+                PrivacyUtils.maskAccountNumber(cleanAccNum), month, year, items.size());
 
         return MonthlyStatementResponse.builder()
                 .accountNumber(account.getAccountNumber())
@@ -110,17 +112,16 @@ public class StatementServiceImpl implements StatementService {
             Account account,
             List<TransactionRecord> periodTxns,
             LocalDateTime startOfMonth,
-            LocalDateTime startOfNextMonth
-    ) {
+            LocalDateTime startOfNextMonth) {
         if (!periodTxns.isEmpty()) {
             BigDecimal beforeFirst = balanceBefore(periodTxns.get(0), account.getId());
             return (beforeFirst != null ? beforeFirst : account.getBalance()).setScale(2, RoundingMode.HALF_UP);
         }
 
-        // Empty month: carry forward balance from the most recent prior transaction if one exists
+        // Empty month: carry forward balance from the most recent prior transaction if
+        // one exists
         List<TransactionRecord> previous = transactionRepository.findLatestTransactionBefore(
-                account.getId(), startOfMonth, PageRequest.of(0, 1)
-        );
+                account.getId(), startOfMonth, PageRequest.of(0, 1));
         if (!previous.isEmpty()) {
             BigDecimal prevAfter = balanceAfter(previous.get(0), account.getId());
             if (prevAfter != null) {
@@ -128,10 +129,10 @@ public class StatementServiceImpl implements StatementService {
             }
         }
 
-        // Otherwise check if future transactions exist to reconstruct balance before any activity
+        // Otherwise check if future transactions exist to reconstruct balance before
+        // any activity
         List<TransactionRecord> upcoming = transactionRepository.findEarliestTransactionFrom(
-                account.getId(), startOfNextMonth, PageRequest.of(0, 1)
-        );
+                account.getId(), startOfNextMonth, PageRequest.of(0, 1));
         if (!upcoming.isEmpty()) {
             BigDecimal beforeUpcoming = balanceBefore(upcoming.get(0), account.getId());
             if (beforeUpcoming != null) {
@@ -139,7 +140,8 @@ public class StatementServiceImpl implements StatementService {
             }
         }
 
-        // If account was created after this statement window, its balance during this month was 0.00
+        // If account was created after this statement window, its balance during this
+        // month was 0.00
         if (account.getCreatedAt() != null && !account.getCreatedAt().isBefore(startOfNextMonth)) {
             return ZERO_SCALED;
         }
@@ -151,11 +153,13 @@ public class StatementServiceImpl implements StatementService {
         if (accountId.equals(txn.getSourceAccountId())) {
             return txn.getSourceBalanceAfter() != null ? txn.getSourceBalanceAfter().add(txn.getAmount()) : null;
         }
-        return txn.getDestinationBalanceAfter() != null ? txn.getDestinationBalanceAfter().subtract(txn.getAmount()) : null;
+        return txn.getDestinationBalanceAfter() != null ? txn.getDestinationBalanceAfter().subtract(txn.getAmount())
+                : null;
     }
 
     private BigDecimal balanceAfter(TransactionRecord txn, Long accountId) {
-        return accountId.equals(txn.getSourceAccountId()) ? txn.getSourceBalanceAfter() : txn.getDestinationBalanceAfter();
+        return accountId.equals(txn.getSourceAccountId()) ? txn.getSourceBalanceAfter()
+                : txn.getDestinationBalanceAfter();
     }
 
     private LocalDateTime now() {

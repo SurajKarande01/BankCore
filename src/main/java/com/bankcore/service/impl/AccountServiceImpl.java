@@ -13,6 +13,7 @@ import com.bankcore.repository.AccountRepository;
 import com.bankcore.repository.TransactionRepository;
 import com.bankcore.service.AccountService;
 import com.bankcore.service.AuditService;
+import com.bankcore.util.PrivacyUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -54,7 +55,7 @@ public class AccountServiceImpl implements AccountService {
         }
 
         if (accountRepository.existsByEmail(email)) {
-            throw new InvalidTransactionException("An account already exists with email: " + email);
+            throw new InvalidTransactionException("An account already exists with email provided");
         }
 
         BigDecimal initialBalance = (request.getInitialDeposit() != null ? request.getInitialDeposit() : BigDecimal.ZERO)
@@ -111,13 +112,13 @@ public class AccountServiceImpl implements AccountService {
                 savedAccount.getId(),
                 "CREATE_ACCOUNT",
                 createdBy,
-                String.format("Opened account %s for %s with initial deposit %s",
-                        accountNumber, savedAccount.getAccountHolderName(), initialBalance),
+                String.format("Opened account %s with initial deposit %s",
+                        PrivacyUtils.maskAccountNumber(accountNumber), initialBalance),
                 "SUCCESS",
                 "127.0.0.1"
         );
 
-        log.info("Created new bank account: {} for holder: {}", accountNumber, savedAccount.getAccountHolderName());
+        log.info("Created new bank account: {}", PrivacyUtils.maskAccountNumber(accountNumber));
         return AccountResponse.fromEntity(savedAccount);
     }
 
