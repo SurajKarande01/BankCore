@@ -28,7 +28,7 @@ public class CreateAccountRequest {
 
     @NotBlank(message = "Phone number is required")
     @Pattern(regexp = "^\\+?[0-9]{10,14}$", message = "Phone number must contain 10 to 14 digits with an optional leading +")
-    @Schema(example = "+919876543210", description = "Contact mobile number")
+    @Schema(example = "+910000000000", description = "Contact mobile number")
     private String phoneNumber;
 
     @NotNull(message = "Account type is required (SAVINGS or CURRENT)")

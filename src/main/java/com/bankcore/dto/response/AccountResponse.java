@@ -3,6 +3,7 @@ package com.bankcore.dto.response;
 import com.bankcore.entity.Account;
 import com.bankcore.entity.enums.AccountStatus;
 import com.bankcore.entity.enums.AccountType;
+import com.bankcore.util.PrivacyUtils;
 import lombok.*;
 
 import java.math.BigDecimal;
@@ -33,8 +34,8 @@ public class AccountResponse {
                 .id(account.getId())
                 .accountNumber(account.getAccountNumber())
                 .accountHolderName(account.getAccountHolderName())
-                .email(account.getEmail())
-                .phoneNumber(account.getPhoneNumber())
+                .email(PrivacyUtils.maskEmail(account.getEmail()))
+                .phoneNumber(PrivacyUtils.maskPhone(account.getPhoneNumber()))
                 .balance(account.getBalance())
                 .accountType(account.getAccountType())
                 .status(account.getStatus())

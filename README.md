@@ -103,7 +103,7 @@ Server starts on `http://localhost:8080`:
   {
     "accountHolderName": "Suraj Karande",
     "email": "suraj@bankcore.com",
-    "phoneNumber": "+919876543210",
+    "phoneNumber": "+910000000000",
     "accountType": "SAVINGS",
     "initialDeposit": 5000.00,
     "createdBy": "admin_user"
