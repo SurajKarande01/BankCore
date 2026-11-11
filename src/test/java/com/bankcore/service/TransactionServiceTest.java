@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -254,7 +255,7 @@ class TransactionServiceTest {
                 .build();
 
         when(accountRepository.findByAccountNumber("AC1000000001")).thenReturn(Optional.of(senderAccount));
-        when(transactionRepository.findRecentTransactions(1L)).thenReturn(List.of(record));
+        when(transactionRepository.findRecentTransactions(eq(1L), any(Pageable.class))).thenReturn(List.of(record));
 
         List<TransactionResponse> results = transactionService.getRecentTransactions("AC1000000001");
 

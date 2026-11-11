@@ -48,7 +48,7 @@ class AccountServiceTest {
         validRequest = CreateAccountRequest.builder()
                 .accountHolderName("Suraj Karande")
                 .email("suraj@bankcore.com")
-                .phoneNumber("+919876543210")
+                .phoneNumber("+910000000000")
                 .accountType(AccountType.SAVINGS)
                 .initialDeposit(new BigDecimal("5000.00"))
                 .createdBy("admin")
@@ -59,7 +59,7 @@ class AccountServiceTest {
                 .accountNumber("AC1234567890")
                 .accountHolderName("Suraj Karande")
                 .email("suraj@bankcore.com")
-                .phoneNumber("+919876543210")
+                .phoneNumber("+910000000000")
                 .accountType(AccountType.SAVINGS)
                 .status(AccountStatus.ACTIVE)
                 .balance(new BigDecimal("5000.00"))
@@ -78,6 +78,8 @@ class AccountServiceTest {
         assertNotNull(response);
         assertEquals("AC1234567890", response.getAccountNumber());
         assertEquals("Suraj Karande", response.getAccountHolderName());
+        assertEquals("s***@bankcore.com", response.getEmail());
+        assertEquals("*********0000", response.getPhoneNumber());
         assertEquals(new BigDecimal("5000.00"), response.getBalance());
         assertEquals(AccountStatus.ACTIVE, response.getStatus());
 
