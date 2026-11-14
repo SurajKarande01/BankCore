@@ -40,7 +40,7 @@ public class AccountController {
 
     @GetMapping("/{accountNumber}")
     @Operation(summary = "Retrieve account details by account number")
-    public ResponseEntity<ApiResponse<AccountResponse>> getAccount(@PathVariable String accountNumber) {
+    public ResponseEntity<ApiResponse<AccountResponse>> getAccount(@PathVariable("accountNumber") String accountNumber) {
         AccountResponse response = accountService.getAccountByNumber(accountNumber);
         return ResponseEntity.ok(ApiResponse.ok("Account details retrieved", response));
     }
@@ -48,10 +48,10 @@ public class AccountController {
     @GetMapping
     @Operation(summary = "Get paginated list of accounts")
     public ResponseEntity<ApiResponse<Page<AccountResponse>>> getAllAccounts(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size,
-            @RequestParam(defaultValue = "createdAt") String sortBy,
-            @RequestParam(defaultValue = "desc") String direction
+            @RequestParam(name = "page", defaultValue = "0") int page,
+            @RequestParam(name = "size", defaultValue = "10") int size,
+            @RequestParam(name = "sortBy", defaultValue = "createdAt") String sortBy,
+            @RequestParam(name = "direction", defaultValue = "desc") String direction
     ) {
         // Enforce safe paging bounds and whitelist sort fields to prevent resource exhaustion or JPA property errors
         int safePage = Math.max(0, page);

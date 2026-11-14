@@ -46,14 +46,14 @@ public class TransactionController {
 
     @GetMapping("/{reference}")
     @Operation(summary = "Retrieve transaction details by unique reference")
-    public ResponseEntity<ApiResponse<TransactionResponse>> getByReference(@PathVariable String reference) {
+    public ResponseEntity<ApiResponse<TransactionResponse>> getByReference(@PathVariable("reference") String reference) {
         TransactionResponse response = transactionService.getTransactionByReference(reference);
         return ResponseEntity.ok(ApiResponse.ok("Transaction retrieved", response));
     }
 
     @GetMapping("/account/{accountNumber}")
     @Operation(summary = "Get recent transaction history for an account")
-    public ResponseEntity<ApiResponse<List<TransactionResponse>>> getRecentTransactions(@PathVariable String accountNumber) {
+    public ResponseEntity<ApiResponse<List<TransactionResponse>>> getRecentTransactions(@PathVariable("accountNumber") String accountNumber) {
         List<TransactionResponse> transactions = transactionService.getRecentTransactions(accountNumber);
         return ResponseEntity.ok(ApiResponse.ok("Recent transactions retrieved", transactions));
     }

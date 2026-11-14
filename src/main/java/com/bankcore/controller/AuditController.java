@@ -28,7 +28,7 @@ public class AuditController {
 
     @GetMapping("/actor/{actor}")
     @Operation(summary = "Get audit logs filtered by who triggered them")
-    public ResponseEntity<ApiResponse<List<AuditLogResponse>>> getLogsByActor(@PathVariable String actor) {
+    public ResponseEntity<ApiResponse<List<AuditLogResponse>>> getLogsByActor(@PathVariable("actor") String actor) {
         List<AuditLogResponse> logs = auditService.getLogsByActor(actor);
         return ResponseEntity.ok(ApiResponse.ok("Audit logs for actor retrieved", logs));
     }
@@ -36,8 +36,8 @@ public class AuditController {
     @GetMapping("/entity/{entityName}/{entityId}")
     @Operation(summary = "Get audit logs for a specific entity")
     public ResponseEntity<ApiResponse<List<AuditLogResponse>>> getLogsForEntity(
-            @PathVariable String entityName,
-            @PathVariable Long entityId
+            @PathVariable("entityName") String entityName,
+            @PathVariable("entityId") Long entityId
     ) {
         List<AuditLogResponse> logs = auditService.getLogsForEntity(entityName, entityId);
         return ResponseEntity.ok(ApiResponse.ok("Audit logs for entity retrieved", logs));

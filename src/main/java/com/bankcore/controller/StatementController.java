@@ -21,9 +21,9 @@ public class StatementController {
     @GetMapping("/{accountNumber}")
     @Operation(summary = "Generate monthly account statement", description = "Aggregates opening balance, debits, credits, and closing balance for the specified year and month")
     public ResponseEntity<ApiResponse<MonthlyStatementResponse>> getMonthlyStatement(
-            @PathVariable String accountNumber,
-            @Parameter(description = "Calendar year (e.g. 2026)") @RequestParam int year,
-            @Parameter(description = "Calendar month 1-12 (e.g. 10 for October)") @RequestParam int month
+            @PathVariable("accountNumber") String accountNumber,
+            @Parameter(description = "Calendar year (e.g. 2026)") @RequestParam(name = "year") int year,
+            @Parameter(description = "Calendar month 1-12 (e.g. 10 for October)") @RequestParam(name = "month") int month
     ) {
         MonthlyStatementResponse response = statementService.generateMonthlyStatement(accountNumber, year, month);
         return ResponseEntity.ok(ApiResponse.ok("Monthly statement generated", response));
