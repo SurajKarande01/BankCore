@@ -58,6 +58,7 @@ out/
 .springBeans
 .sts4-cache
 bin/
+*.launch
 
 # VS Code
 .vscode/

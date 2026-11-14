@@ -94,6 +94,14 @@ Server starts on `http://localhost:8080`:
    mvn spring-boot:run -Dspring-boot.run.profiles=mysql
    ```
 
+### Eclipse IDE / Spring Tool Suite (STS)
+
+1. Import via **File -> Import -> Maven -> Existing Maven Projects** (Eclipse metadata files like `.project`, `.classpath`, `.settings/`, and `*.launch` stay ignored by `.gitignore` so local paths and env vars are never committed).
+2. Install the Lombok agent (`lombok-1.18.40.jar`) into Eclipse once if your Eclipse installation does not already include Lombok support, then run **Maven -> Update Project**.
+3. Run `BankCoreApplication` as a **Java Application** or **Spring Boot App** (uses H2 by default).
+4. If using the `mysql` profile in Eclipse, pass `DB_USERNAME`, `DB_PASSWORD`, and optional `DB_URL` under **Run Configurations -> Environment** rather than editing tracked property files.
+5. If running JUnit tests inside Eclipse on JDK 21+, add `-XX:+EnableDynamicAgentLoading` to VM arguments in the JUnit Run Configuration.
+
 ## REST API Reference
 
 ### Accounts (`/api/v1/accounts`)
